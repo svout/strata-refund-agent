@@ -1,0 +1,139 @@
+# Policy cases for docs/02-spec.md, section 5.
+# Facts for a case = default_facts + facts. Policy = policy.example.yaml with `mode` replaced.
+# Compare `reasons` as a set.
+default_facts:
+  order_found: true
+  customer_verified: true
+  order_status: unfulfilled
+  delivered_days_ago: null
+  item_returned: false
+  currency: GBP
+  paid_minor: 2500
+  refunded_minor: 0
+  requested_minor: 2500
+  refund_in_progress: false
+  dispute_open: false
+  request_type: cancel_before_shipping
+  customer_auto_refunds_in_period: 0
+  auto_refunded_today_minor: 0
+
+cases:
+  - id: manual_simple_cancel
+    mode: manual_only
+    facts: {}
+    outcome: review
+    reasons: [manual_mode]
+
+  - id: auto_simple_cancel
+    mode: limited_auto
+    facts: {}
+    outcome: auto
+    reasons: []
+
+  - id: auto_amount_at_limit
+    mode: limited_auto
+    facts: {paid_minor: 3000, requested_minor: 3000}
+    outcome: auto
+    reasons: []
+
+  - id: amount_one_penny_over_limit
+    mode: limited_auto
+    facts: {paid_minor: 3001, requested_minor: 3001}
+    outcome: review
+    reasons: [amount_over_limit]
+
+  - id: daily_budget_exactly_used
+    mode: limited_auto
+    facts: {auto_refunded_today_minor: 27500}
+    outcome: auto
+    reasons: []
+
+  - id: daily_budget_exceeded
+    mode: limited_auto
+    facts: {auto_refunded_today_minor: 27501}
+    outcome: review
+    reasons: [daily_budget_exceeded]
+
+  - id: second_auto_refund_for_customer
+    mode: limited_auto
+    facts: {customer_auto_refunds_in_period: 1}
+    outcome: review
+    reasons: [auto_count_exceeded]
+
+  - id: model_says_unshipped_but_order_shipped
+    mode: limited_auto
+    facts: {order_status: shipped}
+    outcome: review
+    reasons: [already_shipped, item_not_returned]
+
+  - id: change_of_mind_item_back
+    mode: limited_auto
+    facts: {request_type: change_of_mind, order_status: delivered, delivered_days_ago: 10, item_returned: true}
+    outcome: review
+    reasons: [type_not_auto]
+
+  - id: last_day_of_window
+    mode: limited_auto
+    facts: {request_type: change_of_mind, order_status: delivered, delivered_days_ago: 30, item_returned: true}
+    outcome: review
+    reasons: [type_not_auto]
+
+  - id: after_window_goes_to_person
+    mode: limited_auto
+    facts: {request_type: change_of_mind, order_status: delivered, delivered_days_ago: 31, item_returned: true}
+    outcome: review
+    reasons: [type_not_auto, outside_window]
+
+  - id: faulty_item_high_value
+    mode: manual_only
+    facts: {request_type: faulty_or_wrong, order_status: delivered, delivered_days_ago: 45, paid_minor: 18000, requested_minor: 18000}
+    outcome: review
+    reasons: [manual_mode, type_not_auto, claim_needs_judgement, item_not_returned, outside_window, amount_over_limit]
+
+  - id: unclear_request
+    mode: limited_auto
+    facts: {request_type: unknown}
+    outcome: review
+    reasons: [type_not_auto, claim_needs_judgement]
+
+  - id: order_not_found
+    mode: manual_only
+    facts: {order_found: false, customer_verified: false}
+    outcome: needs_info
+    reasons: [order_not_found, customer_not_verified]
+
+  - id: unverified_customer_before_dispute
+    mode: manual_only
+    facts: {customer_verified: false, dispute_open: true}
+    outcome: needs_info
+    reasons: [customer_not_verified]
+
+  - id: open_dispute
+    mode: limited_auto
+    facts: {dispute_open: true}
+    outcome: blocked
+    reasons: [dispute_open]
+
+  - id: already_refunded
+    mode: manual_only
+    facts: {refunded_minor: 2500}
+    outcome: blocked
+    reasons: [already_refunded]
+
+  - id: partial_requested
+    mode: manual_only
+    facts: {requested_minor: 1000}
+    outcome: blocked
+    reasons: [partial_not_supported]
+
+  - id: earlier_partial_and_refund_in_progress
+    mode: manual_only
+    facts: {refunded_minor: 500, refund_in_progress: true}
+    outcome: blocked
+    reasons: [refund_in_progress, partial_not_supported]
+
+  - id: other_currency
+    mode: limited_auto
+    facts: {currency: EUR}
+    outcome: blocked
+    reasons: [currency_mismatch]

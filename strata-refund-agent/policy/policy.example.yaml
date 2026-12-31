@@ -1,0 +1,23 @@
+# Example refund policy for a fictional shop.
+# Limits are starting proposals for testing, not a market standard.
+version: "2026-12-31.1"
+currency: GBP
+
+# manual_only: a person approves every refund (MVP)
+# limited_auto: requests with no review reasons are approved by policy
+mode: manual_only
+
+# Days since delivery. Older requests go to a person; they are never auto-declined.
+return_window_days: 30
+
+auto:
+  enabled_types:
+    - cancel_before_shipping
+  max_amount_minor: 3000             # GBP 30.00 per refund
+  max_count_per_customer: 1          # automatic refunds per customer...
+  count_period_days: 90              # ...in this rolling period
+  max_total_per_day_minor: 30000     # GBP 300.00 across all customers
+
+review:
+  reminder_after_business_hours: 4
+  reassign_after_business_hours: 24
